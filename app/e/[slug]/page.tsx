@@ -20,7 +20,7 @@ export default async function PublicStandingPage({ params }: { params: Promise<{
   const participants = rows.filter((row) => row.participant_exists);
 
   return <main className="public-shell standing-shell">
-    <Link href="/" className="brand"><span className="brand-mark">T</span> Resultados Ticketnexo</Link>
+    <Link href="/" className="brand"><span className="brand-mark" aria-hidden="true">時</span> Jikan Timing</Link>
     <article className="standing-card">
       <div className="standing-heading">
         <div>
@@ -36,6 +36,6 @@ export default async function PublicStandingPage({ params }: { params: Promise<{
 
       <PublicStandingTable participants={participants} />
     </article>
-    <p className="public-footer">RESULTADOS TICKETNEXO · RESULTADOS DE CARRERA</p>
+    <p className="public-footer">JIKAN TIMING · RESULTADOS DE CARRERA</p>
   </main>;
 }

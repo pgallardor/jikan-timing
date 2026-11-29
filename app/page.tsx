@@ -36,7 +36,7 @@ export default async function Home() {
     <main className="landing">
       <div className="landing-grid" aria-hidden="true" />
       <header className="landing-header">
-        <Link href="/" className="brand brand-light"><span className="brand-mark">T</span> Resultados Ticketnexo</Link>
+        <Link href="/" className="brand brand-light"><span className="brand-mark" aria-hidden="true">時</span> Jikan Timing</Link>
         <Link className="button button-light button-small" href={configured ? "/login" : "#local-setup"}>
           {configured ? "Entrar" : "Configurar entorno"} <span aria-hidden="true">↗</span>
         </Link>
@@ -47,7 +47,7 @@ export default async function Home() {
         <p className="hero-copy">Una plataforma sencilla para organizar carreras, recibir lecturas RFID y compartir resultados claros con cada corredor.</p>
         <div className="hero-actions">
           <Link className="button button-primary" href={configured ? "/login" : "#local-setup"}>{configured ? "Abrir cronometraje" : "Preparar entorno local"} <span aria-hidden="true">→</span></Link>
-          <span className="hero-note"><span className="signal-dot signal-green" /> CONSULTA PÚBLICA</span>
+          <span className="hero-note"><span className="signal-dot signal-blue" /> CONSULTA PÚBLICA</span>
         </div>
         <div className="hero-stats">
           <div><strong>01</strong><span>Un evento,<br />una nómina</span></div>
@@ -88,7 +88,7 @@ export default async function Home() {
       {!configured && <section id="local-setup" className="setup-note">
         <span className="setup-step">SIGUIENTE PASO</span><p>Inicia Supabase local y copia sus claves a <code>.env.local</code>. La guía de arranque está en el README de esta carpeta.</p>
       </section>}
-      <footer className="landing-footer"><span>RESULTADOS TICKETNEXO / CRONOMETRAJE</span><span>DISEÑADO PARA CARRERAS REALES</span></footer>
+      <footer className="landing-footer"><span>JIKAN TIMING / CRONOMETRAJE</span><span>DISEÑADO PARA CARRERAS REALES</span></footer>
     </main>
   );
 }

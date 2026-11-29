@@ -13,7 +13,7 @@ export default function EventQrCode({ eventPath, eventName }: { eventPath: strin
       width: 320,
       margin: 1,
       errorCorrectionLevel: "M",
-      color: { dark: "#12201b", light: "#ffffff" },
+      color: { dark: "#0F2742", light: "#ffffff" },
     }).then((value) => { if (active) setImage(value); });
     return () => { active = false; };
   }, [eventPath]);

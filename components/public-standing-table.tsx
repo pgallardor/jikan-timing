@@ -1,11 +1,14 @@
 "use client";
 
+/* eslint-disable @next/next/no-img-element -- The image route enforces current publication permissions. */
+
 import { useMemo, useState } from "react";
 import { formatDuration } from "@/lib/format";
 import { normalizeDistance } from "@/lib/participant-category";
 
 type PublicStandingRow = {
   participant_name: string | null;
+  photo_id: string | null;
   bib: string | null;
   category: string | null;
   category_key: string | null;
@@ -113,7 +116,7 @@ export default function PublicStandingTable({ participants }: { participants: Pu
         <tbody>{filtered.map((person, index) => <tr key={person.bib ?? `${person.participant_name ?? "corredor"}-${index}`}>
           <td className="bib-cell">{person.overall_place ?? "—"}{person.category && person.category_place ? <small>Cat. {person.category_place}</small> : null}</td>
           <td>{person.bib || "—"}</td>
-          <td className="person-cell"><strong>{person.participant_name || "Participante"}</strong></td>
+          <td className="person-cell"><strong>{person.participant_name || "Participante"}</strong>{person.photo_id && <a className="standing-photo" href={`/api/photo-evidence/${person.photo_id}`} target="_blank" rel="noreferrer"><img src={`/api/photo-evidence/${person.photo_id}`} alt="Evidencia fotográfica de llegada" loading="lazy" /></a>}</td>
           <td>{normalizeDistance(person.distance ?? "") || "—"}</td>
           <td>{sexLabel(person.sex)}</td>
           <td>{person.category || "—"}</td>

@@ -1,0 +1,42 @@
+project: Jikan Timing
+feature: evidencia_fotografica_rfid
+
+capture:
+  source: dispositivo_externo_conectado_a_camara
+  endpoint: Jikan_Timing
+  trigger: manual_o_automatico
+  required_fields:
+    - event_id_o_evento_asignado_al_dispositivo
+    - device_id
+    - capture_id_unico
+    - captured_at_utc
+    - image_file
+  idempotent_retries: true
+  store_server_received_at: true
+
+image:
+  standardize_on_upload: true
+  preserve_original: true
+  create_normalized_display_copy: true
+  storage_private_by_default: true
+
+review:
+  admin_panel: true
+  automatic_bib_recognition: false
+  manual_association: true
+  association_cardinality: one_photo_to_one_participant
+  association_options:
+    - rfid_finish_reading
+    - participant_by_bib_when_chip_fails
+
+manual_finish:
+  allow_photo_timestamp: true
+  require_operator_reason: true
+  create_audit_record: true
+  audit_links_to_photo: true
+  record_as_manual_finish: true
+
+public_standing:
+  show_photo_for_podium_participants: true
+  publish_only_selected_associated_photos: true
+  expose_unreviewed_photos: false

@@ -642,3 +642,14 @@ button { cursor: pointer; }
 .finished-dnf-confirmation { margin: 18px 0; padding: 16px; border: 1px solid #bdbfc2; border-radius: 8px; background: #f6f6f7; }
 .finished-dnf-confirmation p { margin: 0 0 12px; line-height: 1.5; }
 .finished-dnf-confirmation .check-label { align-items: flex-start; line-height: 1.5; }
+
+.photo-review { display: grid; grid-template-columns: minmax(200px, 360px) minmax(0, 1fr); gap: 1.5rem; padding: 1.25rem; margin: 1rem 0; }
+.photo-review-image img { display: block; width: 100%; height: auto; border-radius: 0.5rem; }
+.photo-review-details p { line-height: 1.6; overflow-wrap: anywhere; }
+.photo-review-form { display: grid; gap: 0.6rem; margin-top: 1rem; }
+.photo-review-form label { display: grid; gap: 0.3rem; }
+.photo-review-form label:has(input[type="checkbox"]) { display: block; }
+.photo-review-form button { justify-self: start; }
+.standing-photo { display: block; margin-top: 0.35rem; width: 96px; }
+.standing-photo img { display: block; max-width: 100%; height: auto; border-radius: 0.35rem; }
+@media (max-width: 700px) { .photo-review { grid-template-columns: 1fr; } }

@@ -7,6 +7,7 @@ export type PublicStandingRow = {
   event_status: string;
   event_timezone: string;
   participant_exists: boolean;
+  photo_id: string | null;
   participant_name: string | null;
   bib: string | null;
   category: string | null;
@@ -43,7 +44,7 @@ export async function getCachedPublicEventStanding(eventSlug: string) {
     const { data, error } = await supabase.rpc("get_public_event_standing", { p_event_slug: eventSlug });
     if (error) throw error;
     return (data ?? []) as PublicStandingRow[];
-  }, ["public-event-standing-criteria-v1", eventSlug], {
+  }, ["public-event-standing-photos-v1", eventSlug], {
     tags: [publicResultsCacheTag(eventSlug)],
     revalidate: PUBLIC_RESULTS_CACHE_SECONDS,
   });

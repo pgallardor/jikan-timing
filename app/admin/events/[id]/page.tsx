@@ -544,20 +544,20 @@ export default async function EventPage({
       <RosterFiltersForm eventId={id} filters={rosterFilters} distances={resultDistances} categories={rosterCategories} />
       {rosterPage.error || rosterPageIncomplete ? <p className="notice error" role="alert">No se pudo cargar la página de la nómina. Actualiza la vista antes de administrar corredores.</p>
         : <RosterPagination eventId={id} filters={rosterFilters} count={rosterPage.count} page={rosterPage.page} pages={rosterPage.pages} />}
-      <div className="table-wrap"><table className="data-table"><thead><tr><th>Dorsal</th><th>Nombre</th><th>Apellidos</th><th>Chip</th><th>Edad</th><th>Categoría</th><th>Estado</th><th>Administrar corredor</th><th>Salida</th><th>Registrar / corregir salida</th><th>Llegada</th><th>Registrar / corregir llegada</th></tr></thead><tbody>
+      <div className="table-wrap"><table className="data-table"><thead><tr><th>Dorsal</th><th>Nombre</th><th>Apellidos</th><th>Chip</th><th>Distancia</th><th>Edad</th><th>Categoría</th><th>Estado</th><th>Administrar corredor</th><th>Salida</th><th>Registrar / corregir salida</th><th>Llegada</th><th>Registrar / corregir llegada</th></tr></thead><tbody>
         {participantRosterError || rosterPage.error || rosterPageIncomplete
-          ? <tr><td colSpan={12} className="muted">No se pudo leer la nómina del evento.</td></tr>
+          ? <tr><td colSpan={13} className="muted">No se pudo leer la nómina del evento.</td></tr>
           : visibleRoster.length ? visibleRoster.map((person) => <tr key={person.participant_id}>
           <td className="bib-cell">{person.bib || "—"}</td>
           <td className="person-cell"><strong>{person.first_name}</strong><small>{person.team || person.sex || " "}</small></td><td>{person.last_name || "—"}</td>
-          <td>{person.chip || <span className="muted">Sin chip</span>}</td><td>{person.age ?? "—"}</td><td>{categoryLabel(person) ?? "Sin categoría: completa sexo y grupo etario"}</td>
+          <td>{person.chip || <span className="muted">Sin chip</span>}</td><td>{normalizeDistance(person.distance ?? "") || "—"}</td><td>{person.age ?? "—"}</td><td>{categoryLabel(person) ?? "Sin categoría: completa sexo y grupo etario"}</td>
           <td><span className={"result-tag " + (person.result_status === "FINALIZÓ" ? "result-finalizó" : person.result_status === "EN CARRERA" ? "result-en-carrera" : person.result_status === "DNF" ? "result-dnf" : "")}>{person.result_status}</span></td>
           <td><ParticipantActions eventId={id} person={{ id: person.id, bib: person.bib, chip: person.chip, first_name: person.first_name, last_name: person.last_name, sex: person.sex, rut: person.rut, distance: person.distance, age: person.age, age_bracket: person.age_bracket, category: person.category, team: person.team, dnf_at: person.dnf_at }} distances={resultDistances} categoryCatalog={categoryCatalog} finishAt={person.finish_at} timeZone={event.timezone} disabled={operatorToolsDisabled} /></td>
           <td><TimeCell value={person.start_at} origin={person.start_origin} timeZone={event.timezone} /></td>
           <td><EntryActions eventId={id} participantId={person.participant_id} stage="start" value={person.start_at} startAt={person.start_at} timeZone={event.timezone} /></td>
           <td><TimeCell value={person.finish_at} origin={person.finish_origin} timeZone={event.timezone} /></td>
           <td><EntryActions eventId={id} participantId={person.participant_id} stage="finish" value={person.finish_at} startAt={person.start_at} timeZone={event.timezone} /></td>
-        </tr>) : <tr><td colSpan={12} className="muted">{rosterPeople.length ? "No hay participantes que coincidan con los filtros." : "Aún no hay corredores. Añade uno o carga la nómina en CSV o XLSX cuando esté lista."}</td></tr>}
+        </tr>) : <tr><td colSpan={13} className="muted">{rosterPeople.length ? "No hay participantes que coincidan con los filtros." : "Aún no hay corredores. Añade uno o carga la nómina en CSV o XLSX cuando esté lista."}</td></tr>}
       </tbody></table></div>
       {!participantRosterError && !rosterPage.error && !rosterPageIncomplete && <RosterPagination eventId={id} filters={rosterFilters} count={rosterPage.count} page={rosterPage.page} pages={rosterPage.pages} />}
     </section>

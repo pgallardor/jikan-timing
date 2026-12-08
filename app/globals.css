@@ -646,10 +646,31 @@ button { cursor: pointer; }
 .photo-review { display: grid; grid-template-columns: minmax(200px, 360px) minmax(0, 1fr); gap: 1.5rem; padding: 1.25rem; margin: 1rem 0; }
 .photo-review-image img { display: block; width: 100%; height: auto; border-radius: 0.5rem; }
 .photo-review-details p { line-height: 1.6; overflow-wrap: anywhere; }
+.photo-review-summary p { margin: 0.2rem 0; }
+.photo-review-metadata { margin-top: 0.5rem; color: #6e7177; font-size: 0.9rem; }
+.photo-review-metadata summary { width: fit-content; cursor: pointer; }
+.photo-review-metadata p { margin: 0.5rem 0; }
 .photo-review-form { display: grid; gap: 0.6rem; margin-top: 1rem; }
 .photo-review-form label { display: grid; gap: 0.3rem; }
 .photo-review-form label:has(input[type="checkbox"]) { display: block; }
 .photo-review-form button { justify-self: start; }
-.standing-photo { display: block; margin-top: 0.35rem; width: 96px; }
-.standing-photo img { display: block; max-width: 100%; height: auto; border-radius: 0.35rem; }
+.photo-reading-search { align-items: end; }
+.photo-delete-form { margin-top: 1rem; }
+.photo-delete-button { border: 1px solid #e7c4c4; background: #fff8f8; color: #a12d2d; }
+.photo-delete-button:hover:not(:disabled) { background: #fceaea; }
+.standing-photo-name { display: inline-block; max-width: 100%; padding: 0; border: 0; background: transparent; color: #242932; font: inherit; font-size: 10px; font-weight: 750; text-align: left; white-space: normal; cursor: zoom-in; }
+.standing-photo-name:hover, .standing-photo-name:focus-visible { text-decoration: underline; text-underline-offset: 2px; }
+.standing-photo-name:focus-visible { outline: 2px solid #657da5; outline-offset: 3px; border-radius: 2px; }
+.standing-photo-thumbnail { position: fixed; z-index: 1200; display: block; box-sizing: border-box; width: 112px; height: 84px; padding: 3px; overflow: hidden; border: 1px solid #dfe2e7; border-radius: 5px; background: #fff; box-shadow: 0 8px 24px rgb(14 18 26 / 24%); cursor: zoom-in; }
+.standing-photo-thumbnail img { display: block; width: 100%; height: 100%; border-radius: 3px; object-fit: cover; }
+.standing-photo-lightbox { position: fixed; inset: 0; display: none; box-sizing: border-box; width: 100vw; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: 3.5rem 1.5rem 1.5rem; overflow: hidden; border: 0; background: transparent; color: #fff; }
+.standing-photo-lightbox[open] { display: flex; align-items: center; justify-content: center; }
+.standing-photo-lightbox::backdrop { background: rgb(8 10 14 / 90%); }
+.standing-photo-lightbox > img { display: block; max-width: min(100%, 1400px); max-height: calc(100dvh - 5rem); object-fit: contain; border-radius: 4px; box-shadow: 0 20px 70px rgb(0 0 0 / 45%); }
+.standing-photo-close { position: absolute; top: 1rem; right: 1rem; display: grid; width: 44px; height: 44px; place-items: center; padding: 0; border: 1px solid rgb(255 255 255 / 45%); border-radius: 50%; background: rgb(20 22 26 / 88%); color: #fff; font-size: 28px; line-height: 1; cursor: pointer; }
+.standing-photo-close:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+@media (max-width: 700px) {
+  .standing-photo-lightbox { padding: 3.5rem 0.75rem 0.75rem; }
+  .standing-photo-lightbox > img { max-width: 100%; max-height: calc(100dvh - 4.5rem); }
+}
 @media (max-width: 700px) { .photo-review { grid-template-columns: 1fr; } }

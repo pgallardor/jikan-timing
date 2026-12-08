@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { formatDateTime } from "@/lib/format";
 import { photoManualFinish, reviewPhoto } from "./actions";
+import DeletePhotoButton from "./delete-photo-button";
 
 export default async function PhotosPage({ params, searchParams }: {
   params: Promise<{ id: string }>;
@@ -21,15 +22,29 @@ export default async function PhotosPage({ params, searchParams }: {
   ]);
   const event = eventResult.data;
   if (!event) notFound();
-  const matchingPerson = bibFilter ? (peopleResult.data ?? []).find((person) => person.bib === bibFilter) : null;
-  let readings = supabase.from("timing_entry_audit").select("id,participant_id,after_entry,created_at").eq("event_id", id).eq("stage", "finish").eq("action", "rfid_accepted").order("created_at", { ascending: false }).range(0, 4999);
-  if (bibFilter) readings = readings.eq("participant_id", matchingPerson?.id ?? "00000000-0000-0000-0000-000000000000");
-  const readingResult = await readings;
   const photos = photoResult.data ?? [];
   const people = new Map((peopleResult.data ?? []).map((p) => [p.id, p]));
+  const matchingPerson = bibFilter ? (peopleResult.data ?? []).find((person) => person.bib === bibFilter) : null;
+  const linkedReadingIds = photos.flatMap((photo) => photo.rfid_audit_id === null ? [] : [photo.rfid_audit_id]);
+  const [readingResult, linkedReadingsResult] = await Promise.all([
+    bibFilter && matchingPerson
+      ? supabase.from("timing_entry_audit").select("id,participant_id,after_entry,created_at").eq("event_id", id).eq("participant_id", matchingPerson.id).eq("stage", "finish").eq("action", "rfid_accepted").order("created_at", { ascending: false }).limit(100)
+      : Promise.resolve({ data: [], error: null }),
+    linkedReadingIds.length
+      ? supabase.from("timing_entry_audit").select("id,participant_id,after_entry,created_at").eq("event_id", id).in("id", linkedReadingIds)
+      : Promise.resolve({ data: [], error: null }),
+  ]);
+  const readings = readingResult.data ?? [];
+  const linkedReadings = linkedReadingsResult.data ?? [];
   const name = (participantId: string | null) => {
     const person = participantId ? people.get(participantId) : null;
     return person ? `${person.bib ?? "Sin dorsal"} · ${person.first_name} ${person.last_name ?? ""}` : "Sin asociación";
+  };
+  const readingLabel = (reading: (typeof linkedReadings)[number]) => {
+    const person = people.get(reading.participant_id);
+    const bib = person?.bib ? `#${person.bib}` : "Sin dorsal";
+    const participantName = person ? `${person.first_name} ${person.last_name ?? ""}`.trim() : "Corredor desconocido";
+    return `${bib} · ${participantName} · ${formatDateTime(reading.after_entry?.captured_at ?? reading.created_at, event.timezone)}`;
   };
   const locked = ["prepared", "active"].includes(event.local_operation_status);
   return <>
@@ -38,32 +53,54 @@ export default async function PhotosPage({ params, searchParams }: {
     {query.ok && <p className="notice" role="status">{query.ok}</p>}
     {query.error && <p className="notice error" role="alert">{query.error}</p>}
     {locked && <p className="notice">La operación local conserva la autoridad sobre este evento; la revisión está bloqueada.</p>}
-    {(photoResult.error || peopleResult.error || readingResult.error) && <p className="notice error">No se pudieron cargar las fotografías o los datos de revisión. Comprueba que la migración esté aplicada.</p>}
-    <form method="get" className="row-actions"><label>Filtrar lecturas RFID por dorsal <input name="reading_bib" defaultValue={bibFilter} placeholder="Dorsal exacto" /></label><button className="button button-quiet button-small">Buscar lecturas</button></form>
-    <p className="muted">Se muestran hasta 5000 lecturas aceptadas. Filtra por dorsal para buscar en el historial de un corredor.</p>
-    <datalist id="photo-readings">{(readingResult.data ?? []).map((reading) => <option key={reading.id} value={String(reading.id)} label={`${name(reading.participant_id)} · ${formatDateTime(reading.after_entry?.captured_at ?? reading.created_at, event.timezone)}`} />)}</datalist>
+    {(photoResult.error || peopleResult.error || readingResult.error || linkedReadingsResult.error) && <p className="notice error">No se pudieron cargar las fotografías o los datos de revisión. Comprueba que la migración esté aplicada.</p>}
+    <form method="get" className="row-actions photo-reading-search">
+      <label>Buscar lecturas de llegada por dorsal <input name="reading_bib" defaultValue={bibFilter} placeholder="Escribe el dorsal exacto" /></label>
+      <button className="button button-quiet button-small">Buscar</button>
+      {bibFilter && <Link href="?">Limpiar búsqueda</Link>}
+    </form>
+    {bibFilter && (!matchingPerson || readings.length === 0) && <p className="muted">No hay lecturas de llegada aceptadas para ese dorsal.</p>}
     {!photos.length && !photoResult.error && <p className="notice">No hay capturas en esta página.</p>}
-    {photos.slice(0, 25).map((photo) => <section className="panel photo-review" key={photo.id}>
-      <div className="photo-review-image"><a href={`/api/photo-evidence/${photo.id}`} target="_blank" rel="noreferrer"><img src={`/api/photo-evidence/${photo.id}`} alt="Captura de llegada" loading="lazy" /></a></div>
-      <div className="photo-review-details">
-        <a className="download-link" href={`/api/photo-evidence/${photo.id}/original`}>Descargar original</a>
-        <p><strong>Captura:</strong> {formatDateTime(photo.captured_at, event.timezone)}<br /><strong>Recibida:</strong> {formatDateTime(photo.received_at, event.timezone)}<br /><strong>Dispositivo:</strong> {photo.device_id}<br /><strong>ID de captura:</strong> {photo.capture_id}<br /><strong>Corredor:</strong> {name(photo.participant_id)}</p>
-        <form action={reviewPhoto} className="photo-review-form">
-          <input type="hidden" name="event_id" value={id} /><input type="hidden" name="photo_id" value={photo.id} />
-          <label>Lectura RFID de llegada <input name="reading_id" list="photo-readings" defaultValue={photo.rfid_audit_id ?? ""} disabled={locked} placeholder="Selecciona o busca una lectura" /></label>
-          <label>O dorsal del corredor <input name="bib" defaultValue={photo.rfid_audit_id ? "" : (photo.participant_id ? people.get(photo.participant_id)?.bib ?? "" : "")} disabled={locked} placeholder="Dorsal exacto" /></label>
-          <label><input type="checkbox" name="publish" defaultChecked={photo.published} disabled={locked} /> Seleccionar para mostrar en el podio</label>
-          <small>Para quitar la asociación, deja vacíos la lectura y el dorsal y desmarca la publicación.</small>
-          <button className="button button-dark button-small" disabled={locked}>Guardar revisión</button>
-        </form>
-        {photo.participant_id && <form action={photoManualFinish} className="photo-review-form">
-          <input type="hidden" name="event_id" value={id} /><input type="hidden" name="photo_id" value={photo.id} />
-          <label>Motivo de llegada manual <input name="reason" minLength={3} maxLength={200} required disabled={locked} /></label>
-          <small>Usa la hora de captura y reemplaza la llegada vigente, si existe.</small>
-          <button className="button button-quiet button-small" disabled={locked}>Registrar llegada con esta foto</button>
-        </form>}
-      </div>
-    </section>)}
+    {photos.slice(0, 25).map((photo) => {
+      const currentReading = linkedReadings.find((reading) => reading.id === photo.rfid_audit_id);
+      const existingBib = photo.participant_id ? people.get(photo.participant_id)?.bib ?? "" : "";
+      return <section className="panel photo-review" key={photo.id}>
+        <div className="photo-review-image"><a href={`/api/photo-evidence/${photo.id}`} target="_blank" rel="noreferrer"><img src={`/api/photo-evidence/${photo.id}`} alt="Captura de llegada" loading="lazy" /></a></div>
+        <div className="photo-review-details">
+          <div className="photo-review-summary">
+            <p><strong>Capturada:</strong> {formatDateTime(photo.captured_at, event.timezone)}</p>
+            <p><strong>Corredor:</strong> {name(photo.participant_id)}</p>
+            <p><strong>Estado:</strong> {photo.published ? "Publicada en el podio" : "Pendiente de publicación"}</p>
+            <a className="download-link" href={`/api/photo-evidence/${photo.id}/original`}>Descargar original</a>
+          </div>
+          <details className="photo-review-metadata">
+            <summary>Detalles técnicos</summary>
+            <p><strong>Recibida:</strong> {formatDateTime(photo.received_at, event.timezone)}<br /><strong>Dispositivo:</strong> {photo.device_id}<br /><strong>ID de captura:</strong> {photo.capture_id}<br /><strong>ID de foto:</strong> {photo.id}</p>
+          </details>
+          <form action={reviewPhoto} className="photo-review-form">
+            <input type="hidden" name="event_id" value={id} /><input type="hidden" name="photo_id" value={photo.id} />
+            <label>Lectura de llegada
+              <select name="reading_id" defaultValue={photo.rfid_audit_id ? String(photo.rfid_audit_id) : ""} disabled={locked}>
+                <option value="">Sin lectura (asignar por dorsal)</option>
+                {currentReading && !readings.some((reading) => reading.id === currentReading.id) && <option value={String(currentReading.id)}>{readingLabel(currentReading)} · actual</option>}
+                {readings.map((reading) => <option key={reading.id} value={String(reading.id)}>{readingLabel(reading)}</option>)}
+              </select>
+            </label>
+            <label>O asignar por dorsal <input name="bib" defaultValue={photo.rfid_audit_id ? "" : existingBib} disabled={locked} placeholder="Dorsal exacto" /></label>
+            <label><input type="checkbox" name="publish" defaultChecked={photo.published} disabled={locked} /> Mostrar en el podio</label>
+            <small>Busca arriba por dorsal para ver sus lecturas. Si completas ambos campos, deben corresponder al mismo corredor. Para quitar la asociación, deja ambos vacíos y desmarca la publicación.</small>
+            <button className="button button-dark button-small" disabled={locked}>Guardar revisión</button>
+          </form>
+          {photo.participant_id && <form action={photoManualFinish} className="photo-review-form">
+            <input type="hidden" name="event_id" value={id} /><input type="hidden" name="photo_id" value={photo.id} />
+            <label>Motivo de llegada manual <input name="reason" minLength={3} maxLength={200} required disabled={locked} /></label>
+            <small>Usa la hora de captura y reemplaza la llegada vigente, si existe.</small>
+            <button className="button button-quiet button-small" disabled={locked}>Registrar llegada con esta foto</button>
+          </form>}
+          <DeletePhotoButton eventId={id} photoId={photo.id} disabled={locked} />
+        </div>
+      </section>;
+    })}
     <nav className="row-actions" aria-label="Páginas de fotografías">{page > 1 && <Link href={`?page=${page - 1}&reading_bib=${encodeURIComponent(bibFilter)}`}>← Anterior</Link>}<span>Página {page}</span>{photos.length > 25 && <Link href={`?page=${page + 1}&reading_bib=${encodeURIComponent(bibFilter)}`}>Siguiente →</Link>}</nav>
   </>;
 }

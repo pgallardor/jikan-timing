@@ -13,27 +13,16 @@ export async function reviewPhoto(form: FormData) {
   const eventId = String(form.get("event_id") ?? "");
   const photoId = String(form.get("photo_id") ?? "");
   const bib = String(form.get("bib") ?? "").trim();
-  const readingId = String(form.get("reading_id") ?? "").trim();
-  const publish = form.get("publish") === "on";
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/login");
   let participantId: string | null = null;
-  if (readingId) {
-    const { data, error } = await supabase.from("timing_entry_audit").select("id,participant_id").eq("event_id", eventId).eq("id", readingId).eq("stage", "finish").eq("action", "rfid_accepted").maybeSingle();
-    if (error || !data) back(eventId, "error", "La lectura RFID ya no está disponible.");
-    participantId = data.participant_id;
-    if (bib) {
-      const { data: bibParticipant, error: bibError } = await supabase.from("event_participants").select("id").eq("event_id", eventId).eq("bib", bib).maybeSingle();
-      if (bibError || !bibParticipant || bibParticipant.id !== participantId) back(eventId, "error", "La lectura no corresponde al dorsal indicado.");
-    }
-  } else if (bib) {
+  if (bib) {
     const { data, error } = await supabase.from("event_participants").select("id").eq("event_id", eventId).eq("bib", bib).maybeSingle();
     if (error || !data) back(eventId, "error", "El dorsal no pertenece al evento.");
     participantId = data.id;
   }
-  if (publish && !participantId) back(eventId, "error", "Asocia un corredor antes de seleccionar la foto para publicación.");
-  const { error } = await supabase.rpc("review_photo_evidence", { p_event_id: eventId, p_photo_id: photoId, p_participant_id: participantId, p_rfid_audit_id: readingId || null, p_publish: publish });
+  const { error } = await supabase.rpc("review_photo_evidence", { p_event_id: eventId, p_photo_id: photoId, p_participant_id: participantId, p_rfid_audit_id: null, p_publish: Boolean(participantId) });
   if (error) back(eventId, "error", error.code === "23505" ? "El corredor ya tiene otra fotografía asociada." : error.message);
   const { data: event } = await supabase.from("events").select("slug").eq("id", eventId).maybeSingle();
   if (event) updateTag(publicResultsCacheTag(event.slug));
@@ -47,6 +36,11 @@ export async function photoManualFinish(form: FormData) {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/login");
+  const { data: photo, error: photoError } = await supabase.from("photo_evidence").select("participant_id").eq("event_id", eventId).eq("id", photoId).maybeSingle();
+  if (photoError || !photo?.participant_id) back(eventId, "error", "Asocia la foto a un corredor antes de registrar la llegada.");
+  const { data: currentFinish, error: finishError } = await supabase.from("timing_entries").select("origin").eq("event_id", eventId).eq("participant_id", photo.participant_id).eq("stage", "finish").maybeSingle();
+  if (finishError) back(eventId, "error", "No se pudo comprobar la llegada vigente.");
+  if (currentFinish?.origin === "manual") back(eventId, "error", "La llegada manual es final; corrígela desde la edición manual de tiempos.");
   const { error } = await supabase.rpc("record_photo_manual_finish", { p_event_id: eventId, p_photo_id: photoId, p_reason: reason });
   if (error) back(eventId, "error", error.message);
   const { data: event } = await supabase.from("events").select("slug").eq("id", eventId).maybeSingle();

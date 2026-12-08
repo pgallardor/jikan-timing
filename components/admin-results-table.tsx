@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { formatDuration } from "@/lib/format";
+import { formatDuration, formatDurationWithMilliseconds } from "@/lib/format";
 import { normalizeDistance } from "@/lib/participant-category";
 
 type ResultRow = {
@@ -64,7 +64,7 @@ export default function AdminResultsTable({ participants, distances: configuredD
       {filtered.length ? filtered.map((person) => <tr key={person.participant_id}>
         <td className="bib-cell">{person.overall_place ?? "—"} <small> / cat. {person.category_place ?? "—"}</small></td>
         <td>{person.bib || "—"}</td><td className="person-cell"><strong>{[person.first_name, person.last_name].filter(Boolean).join(" ") || "Participante"}</strong><small>{person.team || "Sin equipo"}</small></td>
-        <td>{normalizeDistance(person.distance ?? "") || "—"}</td><td>{sexLabel(person.sex)}</td><td>{person.category || "—"}</td><td><span className="result-tag result-finalizó">FINALIZÓ</span></td><td className="bib-cell">{formatDuration(Number(person.elapsed_seconds))}</td>
+        <td>{normalizeDistance(person.distance ?? "") || "—"}</td><td>{sexLabel(person.sex)}</td><td>{person.category || "—"}</td><td><span className="result-tag result-finalizó">FINALIZÓ</span></td><td className="bib-cell">{person.elapsed_seconds == null ? "—" : <span className="precise-time" title={`Tiempo preciso: ${formatDurationWithMilliseconds(person.elapsed_seconds)}`}>{formatDuration(person.elapsed_seconds)}</span>}</td>
       </tr>) : <tr><td colSpan={8} className="muted">{participants.length ? "No hay tiempos completos para esta distancia." : "Aún no hay participantes con marcas válidas de salida y llegada."}</td></tr>}
     </tbody></table></div>
   </>;

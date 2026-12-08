@@ -18,6 +18,7 @@ import {
 } from "@/app/actions";
 import AdminEventTabs from "@/components/admin-event-tabs";
 import AdminResultsTable from "@/components/admin-results-table";
+import AdminResultsAutoRefresh from "@/components/admin-results-auto-refresh";
 import FinishCorrectionsImporter from "@/components/finish-corrections-importer";
 import ParticipantPicker from "@/components/participant-picker";
 import ParticipantActions from "@/components/participant-actions";
@@ -118,7 +119,7 @@ function EntryActions({
   startAt: string | null;
   timeZone: string;
 }) {
-  const localValue = value ? datetimeLocalValue(new Date(value), timeZone) : datetimeLocalValue(new Date(), timeZone);
+  const localValue = datetimeLocalValue(value ? new Date(value) : new Date(), timeZone, stage === "start");
   const elapsedValue = elapsedTimeInput(startAt, value);
   return <div className="entry-actions">
     {stage === "finish" ? <form action={recordManualFinishByElapsedAction} className="row-actions">
@@ -132,7 +133,7 @@ function EntryActions({
       <input type="hidden" name="participant_id" value={participantId} />
       <input type="hidden" name="stage" value="start" />
       <input className="reason-field" name="reason" minLength={3} placeholder="Motivo obligatorio" required aria-label="Motivo para salida" />
-      <input className="reason-field" name="captured_at" type="datetime-local" defaultValue={localValue} required aria-label="Hora de salida" />
+      <input className="reason-field" name="captured_at" type="datetime-local" step="1" defaultValue={localValue} required aria-label="Hora de salida" />
       <button>{value ? "Corregir" : "Registrar"}</button>
     </form>}
     {value && <form action={voidTimingEntryAction} className="row-actions">
@@ -262,6 +263,7 @@ export default async function EventPage({
   }
   const qrHref = "/admin/events/" + id + "/qr";
   const nowLocal = datetimeLocalValue(new Date(), event.timezone);
+  const nowLocalWithSeconds = datetimeLocalValue(new Date(), event.timezone, true);
   const ingestHealth = ingestHealthData as IngestHealth | null;
   const reprocessStartDefault = event.start_at
     ? datetimeLocalValue(new Date(event.start_at), event.timezone)
@@ -363,7 +365,7 @@ export default async function EventPage({
 
     <section className="panel" id="resultados">
       <div className="panel-heading panel-heading-dnf">
-        <div><p className="eyebrow">CLASIFICACIÓN · SALIDA → LLEGADA</p><h2>Resultados del evento</h2></div>
+        <div><p className="eyebrow">CLASIFICACIÓN · SALIDA → LLEGADA</p><h2>Resultados del evento</h2><AdminResultsAutoRefresh /></div>
         <a href={"/admin/events/" + id + "/podiums"} className="button button-quiet button-small">Descargar todos los podios PDF</a>
         <div className="bulk-dnf-tools">
           <span className="muted">{completed.length} tiempos completos · {resultsError ? "DNF no disponible" : `${dnfCount.length} DNF`}</span>
@@ -479,7 +481,7 @@ export default async function EventPage({
               </>}
               <form action={recordDistanceStartManuallyAction} className="manual-start-form">
                 <input type="hidden" name="event_id" value={id} /><input type="hidden" name="distance" value={distance.distance} />
-                <label>Registrar hora real<input name="captured_at" type="datetime-local" defaultValue={suggestedStart ? datetimeLocalValue(new Date(suggestedStart), event.timezone) : nowLocal} required /></label>
+                <label>Registrar hora real<input name="captured_at" type="datetime-local" step="1" defaultValue={suggestedStart ? datetimeLocalValue(new Date(suggestedStart), event.timezone, true) : nowLocalWithSeconds} required /></label>
                 <label>Motivo<input name="reason" minLength={3} placeholder="Ej.: hora oficial confirmada" required /></label>
                 {mustConfirm && <label className="confirm-replace"><input name="confirm_replace" type="checkbox" required />Confirmo aplicar esta hora a todos los {participantsByDistance.get(distance.distance) || 0} corredores{startStats.count > 0 ? " y reemplazar las " + startStats.count + " salidas existentes" : ""}</label>}
                 <button className="button button-dark button-small">{mustConfirm ? "Corregir hora real" : "Registrar hora real"}</button>

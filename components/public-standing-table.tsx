@@ -4,7 +4,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { formatDuration } from "@/lib/format";
+import { formatDuration, formatDurationWithMilliseconds } from "@/lib/format";
 import { normalizeDistance } from "@/lib/participant-category";
 
 type PublicStandingRow = {
@@ -246,7 +246,7 @@ export default function PublicStandingTable({ participants }: { participants: Pu
           <td>{sexLabel(person.sex)}</td>
           <td>{person.category || "—"}</td>
           <td><span className={"result-tag " + (person.result_status === "FINALIZÓ" ? "result-finalizó" : person.result_status === "EN CARRERA" ? "result-en-carrera" : person.result_status === "DNF" ? "result-dnf" : "")}>{person.result_status}</span></td>
-          <td className="bib-cell">{person.result_status === "DNF" ? "—" : formatDuration(person.elapsed_seconds)}</td>
+          <td className="bib-cell">{person.result_status === "DNF" || person.elapsed_seconds == null ? "—" : <span className="precise-time" title={`Tiempo preciso: ${formatDurationWithMilliseconds(person.elapsed_seconds)}`}>{formatDuration(person.elapsed_seconds)}</span>}</td>
         </tr>)}</tbody>
       </table>
     </div> : <div className="empty-state standing-empty">

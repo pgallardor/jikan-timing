@@ -16,6 +16,17 @@ export function formatDuration(seconds: number | null | undefined) {
   return [hours, minutes, secs].map((value) => String(value).padStart(2, "0")).join(":");
 }
 
+export function formatDurationWithMilliseconds(seconds: number | string | null | undefined) {
+  if (seconds == null || !Number.isFinite(Number(seconds))) return "—";
+  const milliseconds = Math.max(0, Math.round(Number(seconds) * 1000));
+  const hours = Math.floor(milliseconds / 3_600_000);
+  const minutes = Math.floor((milliseconds % 3_600_000) / 60_000);
+  const wholeSeconds = Math.floor((milliseconds % 60_000) / 1000);
+  const fraction = milliseconds % 1000;
+  return [hours, minutes, wholeSeconds].map((value) => String(value).padStart(2, "0")).join(":")
+    + "." + String(fraction).padStart(3, "0");
+}
+
 export function formatDateTime(value: string | null | undefined, timeZone = "America/Santiago") {
   if (!value) return "—";
   try {
@@ -29,8 +40,8 @@ export function formatDateTime(value: string | null | undefined, timeZone = "Ame
   }
 }
 
-export function datetimeLocalValue(date: Date, timeZone: string) {
-  const parts = new Intl.DateTimeFormat("en-CA", {
+export function datetimeLocalValue(date: Date, timeZone: string, includeSeconds = false) {
+  const options: Intl.DateTimeFormatOptions = {
     timeZone,
     year: "numeric",
     month: "2-digit",
@@ -38,9 +49,12 @@ export function datetimeLocalValue(date: Date, timeZone: string) {
     hour: "2-digit",
     minute: "2-digit",
     hourCycle: "h23",
-  }).formatToParts(date);
+  };
+  if (includeSeconds) options.second = "2-digit";
+  const parts = new Intl.DateTimeFormat("en-CA", options).formatToParts(date);
   const part = (type: string) => parts.find((item) => item.type === type)?.value ?? "00";
-  return part("year") + "-" + part("month") + "-" + part("day") + "T" + part("hour") + ":" + part("minute");
+  return part("year") + "-" + part("month") + "-" + part("day") + "T" + part("hour") + ":" + part("minute")
+    + (includeSeconds ? ":" + part("second") : "");
 }
 
 export function localDateTimeToUtc(value: string, timeZone: string) {

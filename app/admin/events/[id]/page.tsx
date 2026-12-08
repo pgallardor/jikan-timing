@@ -285,6 +285,7 @@ export default async function EventPage({
       <div className="heading-actions">
         <Link href={"/e/" + event.slug} className="button button-quiet button-small">Ver standing público</Link>
         <Link href={qrHref} className="button button-quiet button-small">QR del evento</Link>
+        <Link href={"/admin/events/" + id + "/photos"} className="button button-quiet button-small">Fotografías</Link>
         <form action={updateEventStatusAction} className="heading-actions">
           <input type="hidden" name="event_id" value={id} />
           <select name="status" defaultValue={event.status} aria-label="Estado del evento" disabled={event.local_operation_status === "prepared" || event.local_operation_status === "active"}>

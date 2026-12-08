@@ -1,11 +1,15 @@
 "use client";
 
-import { useMemo, useState } from "react";
+/* eslint-disable @next/next/no-img-element -- The image route enforces current publication permissions. */
+
+import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { formatDuration } from "@/lib/format";
 import { normalizeDistance } from "@/lib/participant-category";
 
 type PublicStandingRow = {
   participant_name: string | null;
+  photo_id: string | null;
   bib: string | null;
   category: string | null;
   category_key: string | null;
@@ -35,6 +39,128 @@ function sexLabel(value: string | null) {
 
 function raceGroupKey(distance: string | null, sex: string | null) {
   return JSON.stringify([distance ?? "", sex ?? ""]);
+}
+
+type PreviewPosition = { left: number; top: number };
+
+const PREVIEW_WIDTH = 112;
+const PREVIEW_HEIGHT = 84;
+
+function getPreviewPosition(rect: DOMRect): PreviewPosition {
+  const gap = 10;
+  const margin = 8;
+  const right = rect.right + gap;
+  const left = right + PREVIEW_WIDTH <= window.innerWidth - margin
+    ? right
+    : Math.max(margin, rect.left - PREVIEW_WIDTH - gap);
+  const maxTop = Math.max(margin, window.innerHeight - PREVIEW_HEIGHT - margin);
+  const top = Math.min(Math.max(margin, rect.top + (rect.height - PREVIEW_HEIGHT) / 2), maxTop);
+  return { left, top };
+}
+
+function StandingPhotoPreview({ name, photoId }: { name: string; photoId: string }) {
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const closeTimerRef = useRef<number | null>(null);
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const [previewPosition, setPreviewPosition] = useState<PreviewPosition | null>(null);
+  const imageUrl = `/api/photo-evidence/${photoId}`;
+
+  function cancelPreviewClose() {
+    if (closeTimerRef.current !== null) {
+      window.clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+  }
+
+  function showPreview(button: HTMLButtonElement) {
+    cancelPreviewClose();
+    setPreviewPosition(getPreviewPosition(button.getBoundingClientRect()));
+    setPreviewOpen(true);
+  }
+
+  function schedulePreviewClose() {
+    cancelPreviewClose();
+    closeTimerRef.current = window.setTimeout(() => {
+      setPreviewOpen(false);
+      setPreviewPosition(null);
+      closeTimerRef.current = null;
+    }, 140);
+  }
+
+  function openFullImage() {
+    cancelPreviewClose();
+    setPreviewOpen(false);
+    setPreviewPosition(null);
+    dialogRef.current?.showModal();
+  }
+
+  useEffect(() => {
+    if (!previewOpen) return;
+    const reposition = () => {
+      if (buttonRef.current) setPreviewPosition(getPreviewPosition(buttonRef.current.getBoundingClientRect()));
+    };
+    window.addEventListener("resize", reposition);
+    window.addEventListener("scroll", reposition, true);
+    return () => {
+      window.removeEventListener("resize", reposition);
+      window.removeEventListener("scroll", reposition, true);
+    };
+  }, [previewOpen]);
+
+  useEffect(() => () => {
+    if (closeTimerRef.current !== null) window.clearTimeout(closeTimerRef.current);
+  }, []);
+
+  const floatingPreview = previewOpen && previewPosition && typeof document !== "undefined"
+    ? createPortal(
+      <div
+        className="standing-photo-thumbnail"
+        style={previewPosition}
+        aria-hidden="true"
+        onPointerEnter={cancelPreviewClose}
+        onPointerLeave={schedulePreviewClose}
+        onClick={openFullImage}
+      >
+        <img src={imageUrl} alt="" loading="lazy" decoding="async" />
+      </div>,
+      document.body,
+    )
+    : null;
+
+  return <>
+    <button
+      ref={buttonRef}
+      type="button"
+      className="standing-photo-name"
+      aria-label={`Ver fotografía de llegada de ${name}`}
+      aria-haspopup="dialog"
+      onPointerEnter={(event) => showPreview(event.currentTarget)}
+      onPointerLeave={schedulePreviewClose}
+      onFocus={(event) => showPreview(event.currentTarget)}
+      onBlur={schedulePreviewClose}
+      onClick={openFullImage}
+    >
+      {name}
+    </button>
+    {floatingPreview}
+    <dialog
+      ref={dialogRef}
+      className="standing-photo-lightbox"
+      aria-label={`Fotografía de llegada de ${name}`}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) event.currentTarget.close();
+      }}
+    >
+      <button
+        type="button"
+        className="standing-photo-close"
+        aria-label="Cerrar fotografía"
+        onClick={() => dialogRef.current?.close()}
+      >×</button>
+      <img src={imageUrl} alt={`Fotografía de llegada de ${name}`} loading="lazy" decoding="async" />
+    </dialog>
+  </>;
 }
 
 export default function PublicStandingTable({ participants }: { participants: PublicStandingRow[] }) {
@@ -113,7 +239,9 @@ export default function PublicStandingTable({ participants }: { participants: Pu
         <tbody>{filtered.map((person, index) => <tr key={person.bib ?? `${person.participant_name ?? "corredor"}-${index}`}>
           <td className="bib-cell">{person.overall_place ?? "—"}{person.category && person.category_place ? <small>Cat. {person.category_place}</small> : null}</td>
           <td>{person.bib || "—"}</td>
-          <td className="person-cell"><strong>{person.participant_name || "Participante"}</strong></td>
+          <td className="person-cell">{person.photo_id
+            ? <StandingPhotoPreview name={person.participant_name || "Participante"} photoId={person.photo_id} />
+            : <strong>{person.participant_name || "Participante"}</strong>}</td>
           <td>{normalizeDistance(person.distance ?? "") || "—"}</td>
           <td>{sexLabel(person.sex)}</td>
           <td>{person.category || "—"}</td>

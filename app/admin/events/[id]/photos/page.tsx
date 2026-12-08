@@ -8,16 +8,22 @@ import DeletePhotoButton from "./delete-photo-button";
 
 export default async function PhotosPage({ params, searchParams }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ page?: string; reading_bib?: string; ok?: string; error?: string }>;
+  searchParams: Promise<{ page?: string; reading_bib?: string; assignment?: string; ok?: string; error?: string }>;
 }) {
   const { id } = await params;
   const query = await searchParams;
   const page = Math.max(1, Math.min(100000, Number.parseInt(query.page ?? "1", 10) || 1));
   const supabase = await createClient();
   const bibFilter = (query.reading_bib ?? "").trim();
+  const assignmentFilter = ["unassigned", "reading", "bib"].includes(query.assignment ?? "") ? query.assignment as "unassigned" | "reading" | "bib" : "all";
+  let photoQuery = supabase.from("photo_evidence").select("id,captured_at,received_at,device_id,capture_id,participant_id,rfid_audit_id,published,reviewed_at").eq("event_id", id);
+  if (assignmentFilter === "unassigned") photoQuery = photoQuery.is("participant_id", null);
+  if (assignmentFilter === "reading") photoQuery = photoQuery.not("rfid_audit_id", "is", null);
+  if (assignmentFilter === "bib") photoQuery = photoQuery.not("participant_id", "is", null).is("rfid_audit_id", null);
+  photoQuery = photoQuery.order("received_at", { ascending: false }).order("id", { ascending: false }).range((page - 1) * 25, page * 25);
   const [eventResult, photoResult, peopleResult] = await Promise.all([
     supabase.from("events").select("id,name,timezone,local_operation_status").eq("id", id).maybeSingle(),
-    supabase.from("photo_evidence").select("id,captured_at,received_at,device_id,capture_id,participant_id,rfid_audit_id,published,reviewed_at").eq("event_id", id).order("received_at", { ascending: false }).order("id", { ascending: false }).range((page - 1) * 25, page * 25),
+    photoQuery,
     supabase.from("event_participants").select("id,bib,first_name,last_name").eq("event_id", id).range(0, 4999),
   ]);
   const event = eventResult.data;
@@ -47,6 +53,12 @@ export default async function PhotosPage({ params, searchParams }: {
     return `${bib} · ${participantName} · ${formatDateTime(reading.after_entry?.captured_at ?? reading.created_at, event.timezone)}`;
   };
   const locked = ["prepared", "active"].includes(event.local_operation_status);
+  const photoPageHref = (nextPage: number) => {
+    const params = new URLSearchParams({ page: String(nextPage) });
+    if (bibFilter) params.set("reading_bib", bibFilter);
+    if (assignmentFilter !== "all") params.set("assignment", assignmentFilter);
+    return `?${params.toString()}`;
+  };
   return <>
     <Link className="back-link" href={`/admin/events/${id}`}>← Volver al evento</Link>
     <div className="event-title-row"><div><p className="eyebrow">EVIDENCIA FOTOGRÁFICA</p><h1>{event.name}</h1><p>Revisa cada captura y selecciona la evidencia que puede mostrarse en el podio.</p></div></div>
@@ -56,11 +68,19 @@ export default async function PhotosPage({ params, searchParams }: {
     {(photoResult.error || peopleResult.error || readingResult.error || linkedReadingsResult.error) && <p className="notice error">No se pudieron cargar las fotografías o los datos de revisión. Comprueba que la migración esté aplicada.</p>}
     <form method="get" className="row-actions photo-reading-search">
       <label>Buscar lecturas de llegada por dorsal <input name="reading_bib" defaultValue={bibFilter} placeholder="Escribe el dorsal exacto" /></label>
+      <label>Capturas
+        <select name="assignment" defaultValue={assignmentFilter}>
+          <option value="all">Todas</option>
+          <option value="unassigned">Sin asignar</option>
+          <option value="reading">Con lectura RFID</option>
+          <option value="bib">Asignadas por dorsal</option>
+        </select>
+      </label>
       <button className="button button-quiet button-small">Buscar</button>
-      {bibFilter && <Link href="?">Limpiar búsqueda</Link>}
+      {(bibFilter || assignmentFilter !== "all") && <Link href="?">Limpiar filtros</Link>}
     </form>
     {bibFilter && (!matchingPerson || readings.length === 0) && <p className="muted">No hay lecturas de llegada aceptadas para ese dorsal.</p>}
-    {!photos.length && !photoResult.error && <p className="notice">No hay capturas en esta página.</p>}
+    {!photos.length && !photoResult.error && <p className="notice">{assignmentFilter === "all" && !bibFilter ? "No hay capturas en esta página." : "No hay capturas que coincidan con estos filtros."}</p>}
     {photos.slice(0, 25).map((photo) => {
       const currentReading = linkedReadings.find((reading) => reading.id === photo.rfid_audit_id);
       const existingBib = photo.participant_id ? people.get(photo.participant_id)?.bib ?? "" : "";
@@ -101,6 +121,6 @@ export default async function PhotosPage({ params, searchParams }: {
         </div>
       </section>;
     })}
-    <nav className="row-actions" aria-label="Páginas de fotografías">{page > 1 && <Link href={`?page=${page - 1}&reading_bib=${encodeURIComponent(bibFilter)}`}>← Anterior</Link>}<span>Página {page}</span>{photos.length > 25 && <Link href={`?page=${page + 1}&reading_bib=${encodeURIComponent(bibFilter)}`}>Siguiente →</Link>}</nav>
+    <nav className="row-actions" aria-label="Páginas de fotografías">{page > 1 && <Link href={photoPageHref(page - 1)}>← Anterior</Link>}<span>Página {page}</span>{photos.length > 25 && <Link href={photoPageHref(page + 1)}>Siguiente →</Link>}</nav>
   </>;
 }
